@@ -52,6 +52,10 @@
   .barraSub .fondo{height:7px}
   .barraSub .monto{font-size:.8rem}
 
+  .diaTitulo{display:flex;justify-content:space-between;align-items:baseline;background:#eef2ff;margin:14px -16px 0;padding:8px 16px;border-top:1px solid #dbe4ff;border-bottom:1px solid #dbe4ff}
+  .diaTitulo:first-child{margin-top:0}
+  .diaTitulo b{font-size:.88rem;color:#1e40af}
+  .diaTitulo span{font-size:.8rem;font-weight:700;color:#1e40af}
   .gasto{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--borde)}
   .gasto:last-child{border-bottom:0}
   .gasto .info{display:flex;flex-direction:column}
@@ -130,7 +134,7 @@
 
 <div id="vistaApp" class="oculto">
   <header>
-    <h1>💸 Gastos Familia<span class="version">V.06</span></h1>
+    <h1>💸 Gastos Familia<span class="version">V.07</span></h1>
     <div style="display:flex;align-items:center;gap:10px">
       <span class="usuario" id="nombreUsuario"></span>
       <button id="btnSalir">Salir</button>
@@ -247,6 +251,19 @@ const fmt = (n) => '$' + Number(n).toLocaleString('es-AR', {minimumFractionDigit
 const claveMes = (d) => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
 const nombreMes = (d) => d.toLocaleDateString('es-AR', {month:'long', year:'numeric'});
 const iconoDe = (nombreCat) => (CATEGORIAS.find(c => c.nombre === nombreCat) || {}).icono || '🏷️';
+const DIAS_SEMANA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const MESES_LARGOS = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function tituloDia(fechaISO){
+  const [y,m,d] = fechaISO.split('-').map(Number);
+  const f = new Date(y, m-1, d);
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const dif = Math.round((hoy - f) / 86400000);
+  let txt = `${DIAS_SEMANA[f.getDay()]} ${d} de ${MESES_LARGOS[m-1]}`;
+  txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+  if (dif === 0) return 'Hoy · ' + DIAS_SEMANA[f.getDay()] + ' ' + d + ' de ' + MESES_LARGOS[m-1];
+  if (dif === 1) return 'Ayer · ' + DIAS_SEMANA[f.getDay()] + ' ' + d + ' de ' + MESES_LARGOS[m-1];
+  return txt;
+}
 function formatearFecha(fechaISO){ const [y,m,d] = fechaISO.split('-'); return `${d}/${m}`; }
 
 // ---------- LOGIN ----------
@@ -731,18 +748,28 @@ function renderLista(gastos){
     cont.innerHTML = '<div class="vacio">No hay movimientos este mes</div>';
     return;
   }
-  cont.innerHTML = gastos.map(g => `
+  // Un título por fecha (la lista ya viene ordenada: día más reciente primero).
+  const filaGasto = g => `
     <div class="gasto">
       <div class="info">
         <span class="cat">${iconoDe(g.categoria)} ${g.categoria}</span>
-        <span class="meta">${g.descripcion ? g.descripcion + ' · ' : ''}${g.usuarioNombre} · ${formatearFecha(g.fecha)}</span>
+        <span class="meta">${g.descripcion ? g.descripcion + ' · ' : ''}${g.usuarioNombre}</span>
       </div>
       <div style="display:flex;align-items:center">
         <span class="monto">${fmt(g.monto)}</span>
         <button class="editar" data-id="${g.id}" title="Editar">✏️</button>
         <button class="borrar" data-id="${g.id}" title="Eliminar">✕</button>
       </div>
-    </div>
+    </div>`;
+  const dias = [];
+  gastos.forEach(g => {
+    const ult = dias[dias.length - 1];
+    if (ult && ult.fecha === g.fecha) ult.items.push(g);
+    else dias.push({ fecha: g.fecha, items: [g] });
+  });
+  cont.innerHTML = dias.map(d => `
+    <div class="diaTitulo"><b>${tituloDia(d.fecha)}</b><span>${fmt(d.items.reduce((t,g) => t + g.monto, 0))}</span></div>
+    ${d.items.map(filaGasto).join('')}
   `).join('');
 
   cont.querySelectorAll('.editar').forEach(btn => {
